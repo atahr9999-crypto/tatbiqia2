@@ -304,6 +304,45 @@
   body.dark .ex-expl{color:#cfe4de}
   .ex-note{margin-top:6px; font-size:13.5px; background:#fff8e6; border:1px solid #f0dfae; border-radius:8px; padding:6px 10px}
   body.dark .ex-note{background:#2a2415; border-color:#4a3f22; color:#f0e6cf}
+
+  /* ---- سطر الملاحظات في آخر الصفحة ---- */
+  .qline{display:flex; align-items:center; justify-content:center; gap:8px; width:100%; margin:16px 0 0;
+    padding:13px 8px; background:none; border:0; border-top:1px solid var(--line); color:var(--muted);
+    font:inherit; font-size:14px; cursor:pointer}
+  .qline svg{width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.8;
+    stroke-linecap:round; stroke-linejoin:round; opacity:.85}
+  .qline:active{color:var(--brand)}
+  .qpanel{background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 13px; margin:14px 0 6px}
+  .qhead{display:flex; align-items:center; justify-content:space-between; gap:10px; margin:0 0 4px}
+  .qhead span{font-size:14.5px; font-weight:700; color:var(--ink)}
+  .mx{width:28px; height:28px; border-radius:9px; border:0; background:#eef4f2; color:var(--brand);
+    font:inherit; font-size:18px; line-height:1; cursor:pointer; flex:0 0 auto}
+  body.dark .mx{background:#1b2c29; color:#9fded2}
+  .fb-faces{display:flex; gap:7px; margin:10px 0 0}
+  .fb-face{flex:1 1 0; padding:8px 0; border-radius:12px; cursor:pointer; color:#93a5a0;
+    border:1px solid var(--line); background:#fff; transition:transform .12s, color .12s}
+  .fb-face svg{width:26px; height:26px; display:block; margin:0 auto; fill:none; stroke:currentColor;
+    stroke-width:2; stroke-linecap:round; stroke-linejoin:round}
+  .fb-face.on{transform:translateY(-2px) scale(1.06); border-color:var(--brand2); color:var(--brand);
+    box-shadow:0 0 0 2px rgba(15,61,62,.13)}
+  body.dark .fb-face{background:#141d1b; border-color:#2b3a36; color:#7d908a}
+  body.dark .fb-face.on{color:#9fded2; border-color:#7fd0c4; box-shadow:0 0 0 2px rgba(127,208,196,.18)}
+  .fb-chips{display:flex; flex-wrap:wrap; gap:7px; margin:11px 0 0}
+  .fb-chip{font-size:13px; padding:7px 12px}
+  .fb-chip.on{background:var(--brand); color:#fff; border-color:var(--brand)}
+  body.dark .fb-chip.on{background:#1e3a36; color:#e4f6f1; border-color:#7fd0c4;
+    box-shadow:0 0 0 1px rgba(127,208,196,.25)}
+  .fb-ta{width:100%; margin-top:10px; border:1px solid var(--line); border-radius:11px; padding:9px 11px;
+    font:inherit; font-size:14px; background:#fff; color:inherit; resize:vertical; min-height:52px}
+  body.dark .fb-ta{background:#141d1b; border-color:#2b3a36}
+  .fb-row{display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:10px}
+  .fb-hint{font-size:12px; color:var(--muted); flex:1 1 150px; line-height:1.6}
+  .fb-thanks{display:flex; gap:10px; align-items:center; margin-top:4px; flex-wrap:wrap}
+  .fb-thanks .t1{font-size:14.5px; font-weight:700; color:var(--ok)}
+  .fb-copy{margin-top:10px}
+  .fb-copy textarea{width:100%; font-size:12.5px; min-height:70px; border:1px solid var(--line);
+    border-radius:9px; padding:8px; background:#fff; color:inherit; font-family:inherit}
+  body.dark .fb-copy textarea{background:#141d1b; border-color:#2b3a36}
 </style>
 <script>
 /* PWA: يشتغل بس لو الملف مستضاف (http/https) والملفات الموجودة جنبه موجودة.
@@ -401,6 +440,39 @@
       <div class="row" style="margin-top:8px">
         <button class="btn ghost small" id="reset">محادثة جديدة</button>
         <span class="pill" id="netState"></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ سطر الملاحظات (آخر الصفحة) ============ -->
+  <section id="fbwrap">
+    <button class="qline" id="fbOpen" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l10-10-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg><span>في حاجة ناقصة؟ قولّي</span>
+    </button>
+    <div class="qpanel" id="fbPanel" style="display:none">
+      <div class="qhead"><span>في حاجة ناقصة؟ قولّي</span>
+        <button class="mx" id="fbClose" type="button" aria-label="إغلاق">×</button>
+      </div>
+      <div id="fbForm">
+        <div class="fb-faces" id="fbFaces" role="group" aria-label="التقييم"><button type="button" class="fb-face" data-v="😞" aria-label="وحش" aria-pressed="false"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12.5"/><circle cx="11.8" cy="13" r="1.5" fill="currentColor" stroke="none"/><circle cx="20.2" cy="13" r="1.5" fill="currentColor" stroke="none"/><path d="M10.5 22.5C12.5 19.4 19.5 19.4 21.5 22.5"/></svg></button><button type="button" class="fb-face" data-v="😕" aria-label="مش ولا بد" aria-pressed="false"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12.5"/><circle cx="11.8" cy="13" r="1.5" fill="currentColor" stroke="none"/><circle cx="20.2" cy="13" r="1.5" fill="currentColor" stroke="none"/><path d="M11 21.6C13.5 20.6 18.5 21.4 21 21.2"/></svg></button><button type="button" class="fb-face" data-v="🙂" aria-label="تمام" aria-pressed="false"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12.5"/><circle cx="11.8" cy="13" r="1.5" fill="currentColor" stroke="none"/><circle cx="20.2" cy="13" r="1.5" fill="currentColor" stroke="none"/><path d="M11 20.6C13.5 23.2 18.5 23.2 21 20.6"/></svg></button><button type="button" class="fb-face" data-v="😄" aria-label="حلو" aria-pressed="false"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12.5"/><circle cx="11.8" cy="13" r="1.5" fill="currentColor" stroke="none"/><circle cx="20.2" cy="13" r="1.5" fill="currentColor" stroke="none"/><path d="M10 19.4C11.5 24.6 20.5 24.6 22 19.4"/><path d="M12.6 21.6C14.6 23 17.4 23 19.4 21.6" fill="currentColor" stroke="none"/></svg></button><button type="button" class="fb-face" data-v="🤩" aria-label="جامد" aria-pressed="false"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12.5"/><path d="M11.8 10.4l1 2.2 2.2 1-2.2 1-1 2.2-1-2.2-2.2-1 2.2-1z" fill="currentColor" stroke="none"/><path d="M20.2 10.4l1 2.2 2.2 1-2.2 1-1 2.2-1-2.2-2.2-1 2.2-1z" fill="currentColor" stroke="none"/><path d="M10 19.4C11.5 24.6 20.5 24.6 22 19.4"/><path d="M12.6 21.6C14.6 23 17.4 23 19.4 21.6" fill="currentColor" stroke="none"/></svg></button></div>
+        <div class="fb-chips" id="fbChips" role="group" aria-label="حاجات سريعة"><button type="button" class="chip fb-chip" data-t="حاجة غلط" aria-pressed="false">حاجة غلط</button><button type="button" class="chip fb-chip" data-t="ناقص" aria-pressed="false">ناقص</button><button type="button" class="chip fb-chip" data-t="بطيء" aria-pressed="false">بطيء</button><button type="button" class="chip fb-chip" data-t="مش فاهم حاجة" aria-pressed="false">مش فاهم حاجة</button></div>
+        <textarea class="fb-ta" id="fbText" rows="2" placeholder="اكتب اللي في دماغك… (اختياري)" aria-label="ملاحظتك"></textarea>
+        <div class="fb-row">
+          <button type="button" class="btn" id="fbSend">ابعتها على واتساب</button>
+          <span class="fb-hint" id="fbHint">بتفتح واتساب برسالة جاهزة — إنت بس تدوس إرسال.</span>
+        </div>
+      </div>
+      <div class="fb-thanks" id="fbDone" style="display:none">
+        <span style="font-size:20px" aria-hidden="true">🙏</span>
+        <div style="flex:1 1 160px">
+          <div class="t1" id="fbDoneT">تسلم، وصلت.</div>
+          <div class="fb-hint" id="fbDoneM">الرسالة جاهزة في واتساب — دوس إرسال وهتوصلني على الطول.</div>
+        </div>
+        <button type="button" class="btn ghost small" id="fbAgain">ابعت تاني</button>
+      </div>
+      <div class="fb-copy" id="fbCopy" style="display:none">
+        <div class="fb-hint" id="fbCopyL">اتنسخ، ابعته لأحمد</div>
+        <textarea id="fbCopyTa" readonly rows="4" aria-label="نص الرسالة"></textarea>
       </div>
     </div>
   </section>
@@ -3129,6 +3201,153 @@
   window.addEventListener('load', function(){ setTimeout(init, 300); });
 })();
 
+</script>
+
+<script>
+/* سطر الملاحظات: بيجهّز رسالة واتساب جاهزة. مفيش أي إرسال من غير ما هو يدوس إرسال بنفسه. */
+(function(){
+  var WA='201060730840';
+  var wrap=document.getElementById('fbwrap'); if(!wrap) return;
+  var openBtn=document.getElementById('fbOpen'), panel=document.getElementById('fbPanel'), closeBtn=document.getElementById('fbClose');
+  var faces=document.getElementById('fbFaces'), chipBox=document.getElementById('fbChips');
+  var ta=document.getElementById('fbText'), hint=document.getElementById('fbHint');
+  var send=document.getElementById('fbSend'), form=document.getElementById('fbForm');
+  var done=document.getElementById('fbDone'), doneT=document.getElementById('fbDoneT'), doneM=document.getElementById('fbDoneM');
+  var copyBox=document.getElementById('fbCopy'), copyTa=document.getElementById('fbCopyTa'), copyL=document.getElementById('fbCopyL');
+  var face=null, chips=[];
+
+  openBtn.addEventListener('click', function(){
+    openBtn.style.display='none';
+    panel.style.display='block';
+    setTimeout(function(){ try { panel.scrollIntoView({block:'nearest'}); } catch(e){} }, 30);
+  });
+  closeBtn.addEventListener('click', function(){
+    panel.style.display='none';
+    openBtn.style.display='flex';
+  });
+
+  faces.addEventListener('click', function(e){
+    var b=e.target.closest('.fb-face'); if(!b) return;
+    var was=b.classList.contains('on');
+    Array.prototype.forEach.call(faces.querySelectorAll('.fb-face'), function(x){
+      x.classList.remove('on'); x.setAttribute('aria-pressed','false');
+    });
+    if (was){ face=null; } else { b.classList.add('on'); b.setAttribute('aria-pressed','true'); face=b.getAttribute('data-v'); }
+  });
+
+  chipBox.addEventListener('click', function(e){
+    var b=e.target.closest('.fb-chip'); if(!b) return;
+    var t=b.getAttribute('data-t');
+    if (b.classList.contains('on')){
+      b.classList.remove('on'); b.setAttribute('aria-pressed','false');
+      chips=chips.filter(function(x){ return x!==t; });
+    } else {
+      b.classList.add('on'); b.setAttribute('aria-pressed','true'); chips.push(t);
+    }
+  });
+
+  function clean(x){ return (x||'').replace(/\s+/g,' ').trim(); }
+  function stripNum(x){ return clean(x).replace(/^[\u0660-\u0669\u06F0-\u06F9\d]+\s*/,''); }
+
+  function openExpTitle(){
+    var cands=document.querySelectorAll('details.exp[open]');
+    var pick=null;
+    Array.prototype.forEach.call(cands, function(d){
+      if (!pick && d.id && d.id.indexOf('th-')===0) pick=d;
+    });
+    if (!pick && cands.length) pick=cands[0];
+    if (!pick) return '';
+    var en=pick.querySelector('.body .en');
+    if (en && clean(en.textContent)) return clean(en.textContent);
+    var sum=pick.querySelector('summary');
+    if (!sum) return '';
+    var spans=sum.querySelectorAll('span');
+    return stripNum(spans.length>1 ? spans[1].textContent : sum.textContent);
+  }
+
+  function where(){
+    var tab=document.querySelector('nav button.on');
+    var name=tab?clean(tab.textContent):'الموقع';
+    var sub='';
+    var qz=document.getElementById('qz-ov'), rt=document.getElementById('rt-ov');
+    if (rt && getComputedStyle(rt).display!=='none'){
+      sub='مراجعة الغلطات';
+    } else if (qz && getComputedStyle(qz).display!=='none'){
+      sub='امتحن نفسك';
+      var ex0=openExpTitle();
+      if (ex0) sub+=' — '+ex0;
+    } else {
+      var inSheet=document.querySelector('#tab-exams .ex-sol');
+      if (inSheet){
+        var t=document.querySelector('#tab-exams .exp-title');
+        if (t) sub=stripNum(t.textContent);
+      } else {
+        sub=openExpTitle();
+      }
+    }
+    return sub? (name+' › '+sub) : name;
+  }
+
+  function build(){
+    var lines=[];
+    if (face) lines.push('التقييم: '+face);
+    if (chips.length) lines.push('ملاحظات سريعة: '+chips.join(' · '));
+    lines.push('الصفحة: '+where());
+    var txt=ta.value.trim();
+    if (txt) lines.push('كلامي: '+txt);
+    return lines.join('\n');
+  }
+
+  function showDone(copied){
+    form.style.display='none';
+    done.style.display='flex';
+    if (copied){
+      doneT.textContent='اتنسخ.';
+      doneM.textContent='مقدرتش أفتح واتساب — الرسالة اتنسخت، ابعتها لأحمد.';
+    } else {
+      doneT.textContent='تسلم، وصلت.';
+      doneM.textContent='الرسالة جاهزة في واتساب — دوس إرسال وهتوصلني على الطول.';
+    }
+  }
+
+  function copyText(txt){
+    var ok=false;
+    try { if (navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(txt); ok=true; } } catch(e){}
+    if (!ok){
+      var t=document.createElement('textarea');
+      t.value=txt; t.style.position='fixed'; t.style.top='-1000px';
+      document.body.appendChild(t); t.focus(); t.select();
+      try { ok=document.execCommand('copy'); } catch(e){}
+      document.body.removeChild(t);
+    }
+    copyTa.value=txt;
+    copyBox.style.display='block';
+    copyL.textContent='اتنسخ، ابعته لأحمد';
+  }
+
+  send.addEventListener('click', function(){
+    if (!face && !chips.length && !ta.value.trim()){
+      hint.textContent='اختار وش أو حاجة من اللي فوق، أو اكتب سطر — وبعدها ابعتها.';
+      hint.style.color='var(--bad)';
+      ta.focus();
+      return;
+    }
+    hint.style.color='';
+    hint.textContent='بتفتح واتساب برسالة جاهزة — إنت بس تدوس إرسال.';
+    var txt=build();
+    var url='https://wa.me/'+WA+'?text='+encodeURIComponent(txt);
+    var w=null;
+    try { w=window.open(url,'_blank'); } catch(e){ w=null; }
+    if (w){ showDone(false); }
+    else { copyText(txt); showDone(true); }
+  });
+
+  document.getElementById('fbAgain').addEventListener('click', function(){
+    done.style.display='none';
+    copyBox.style.display='none';
+    form.style.display='block';
+  });
+})();
 </script>
 </body>
 </html>
