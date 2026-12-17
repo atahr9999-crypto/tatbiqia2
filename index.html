@@ -589,6 +589,7 @@
     function addWrong(k){ var a=getWrong(); if(a.indexOf(k)<0){ a.push(k); setWrong(a); } }
     function delWrong(k){ var a=getWrong(); var i=a.indexOf(k); if(i>=0){ a.splice(i,1); setWrong(a); } }
     function byKey(k){
+      if (window.QSX && window.QSX.get) { var xq = window.QSX.get(k); if (xq) return xq; }
       if (k.indexOf('sheet-') === 0) {
         var sn = parseInt(k.replace('sheet-',''),10);
         for (var i=0;i<DATA.sheet.mcqs.length;i++){ if (DATA.sheet.mcqs[i].n === sn) return {sheet:true, m:DATA.sheet.mcqs[i]}; }
@@ -1140,7 +1141,7 @@
           if (!correct) b.classList.add('bad');
           ans.innerHTML = ansHtml(m, target);
           ans.classList.add('show');
-          var k = 'e' + e.i + '-q' + m.n;
+          var k = m.k || ('e' + e.i + '-q' + m.n);
           if (correct) delWrong(k); else addWrong(k);
           if (after) after(correct);
         });
@@ -2230,6 +2231,36 @@
   function shuffle(a){ for (var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=a[i]; a[i]=a[j]; a[j]=t; } return a; }
   function expByI(i){ for (var j=0;j<DATA.exps.length;j++){ if (DATA.exps[j].i===i) return DATA.exps[j]; } return null; }
 
+  /* أسئلة البنوك وكروت المراجعة اللي بتخص كل تجربة (من نفس ملفات البطاقات، بالحرف) */
+  var BANKMAP = { rlc:'RLC', hp:'Heat pump', semi:'Diode' }, DECKMAP = ["Newton's rings", 'Thermocouple', 'RC'];
+  function iOfTitle(t){ for (var j=0;j<DATA.exps.length;j++){ if (DATA.exps[j].title === t) return DATA.exps[j].i; } return null; }
+  function extraFor(e){
+    var out = [], i = e.i;
+    (DATA.banks||[]).forEach(function(bk){
+      if (BANKMAP[bk.id] == null || iOfTitle(BANKMAP[bk.id]) !== i) return;
+      (bk.items||[]).forEach(function(it){
+        if (!it.q || !it.a || !it.o || it.o.length !== 4 || !it.e) return;
+        out.push({ n:it.n, k:'e'+i+'-b'+it.n, q:it.q, qe:it.q, o:it.o, oe:it.o, a:it.a, e:it.e, ee:null, src:bk.title });
+      });
+    });
+    (DATA.decks||[]).forEach(function(dk, di){
+      if (DECKMAP[di] == null || iOfTitle(DECKMAP[di]) !== i) return;
+      (dk.items||[]).forEach(function(it){
+        if (!it.q || !it.a || !it.o || it.o.length !== 4 || !it.exp) return;
+        out.push({ n:it.n, k:'e'+i+'-d'+it.n, q:it.q, qe:it.q, o:it.o, oe:it.o, a:it.a, e:it.exp, ee:null, src:dk.title });
+      });
+    });
+    return out;
+  }
+  var XIDX = null;
+  function xindex(){
+    if (XIDX) return XIDX;
+    XIDX = {};
+    DATA.exps.forEach(function(e){ extraFor(e).forEach(function(m){ XIDX[m.k] = { e:e, m:m }; }); });
+    return XIDX;
+  }
+  window.QSX = { get: function(k){ var x = xindex()[k]; return x || null; } };
+
   var ov = null, st = null;
 
   function answerLine(m, target){
@@ -2248,7 +2279,7 @@
 
   function startQuiz(e){
     ensureOverlay();
-    var pool = e.mcq.slice();
+    var pool = e.mcq.concat(extraFor(e));
     var n = Math.min(10, pool.length);
     st = { e:e, items: shuffle(pool).slice(0, n), i:0, right:0, bad:[], pool:pool.length };
     ov.style.display = 'block';
@@ -2322,7 +2353,7 @@
     if (!ok) btn.classList.add('bad');
     ans.innerHTML = answerLine(m, target);
     ans.classList.add('show');
-    var k = 'e' + st.e.i + '-q' + m.n;
+    var k = m.k || ('e' + st.e.i + '-q' + m.n);
     if (ok){ st.right++; delWrong(k); }
     else { st.bad.push({m:m, target:target}); addWrong(k); }
     var next = document.getElementById('qz-next');
@@ -2367,11 +2398,12 @@
 
   function nameOf(k){
     if (k.indexOf('sheet-') === 0) return '★شيت الموديل P286';
-    var mm = /^e(\d+)-q/.exec(k);
+    var mm = /^e(\d+)-/.exec(k);
     if (mm){ var e = expByI(parseInt(mm[1],10)); if (e) return e.title; }
     return null;
   }
 
+  function wrongWord(n){ if (n===1) return 'غلطة مسجلة'; if (n===2) return 'غلطتين مسجلتين'; if (n<=10) return 'غلطات مسجلة'; return 'غلطة مسجلة'; }
   function paintCard(){
     var tab = document.getElementById('tab-theory');
     if (!tab) return;
@@ -2388,7 +2420,7 @@
     card.type = 'button';
     card.id = 'wcard';
     card.appendChild(el('div','wc-main',
-      '<div class="wc-t">عندك ' + ks.length + ' ' + (ks.length === 1 ? 'غلطة مسجلة' : 'غلطات مسجلة') + '</div>' +
+      '<div class="wc-t">عندك ' + ks.length + ' ' + wrongWord(ks.length) + '</div>' +
       '<div class="wc-s">' + (names.length ? ('آخرها من: ' + esc(names.join('، '))) : 'اضغط تراجعها') + '</div>'));
     card.appendChild(el('span','wc-go','‹'));
     card.addEventListener('click', openLog);
