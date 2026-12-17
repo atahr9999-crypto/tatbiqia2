@@ -306,12 +306,14 @@
   body.dark .ex-note{background:#2a2415; border-color:#4a3f22; color:#f0e6cf}
 
   /* ---- سطر الملاحظات في آخر الصفحة ---- */
-  .qline{display:flex; align-items:center; justify-content:center; gap:8px; width:100%; margin:16px 0 0;
-    padding:13px 8px; background:none; border:0; border-top:1px solid var(--line); color:var(--muted);
-    font:inherit; font-size:14px; cursor:pointer}
-  .qline svg{width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.8;
-    stroke-linecap:round; stroke-linejoin:round; opacity:.85}
-  .qline:active{color:var(--brand)}
+  .bubwrap{display:flex; justify-content:flex-start; margin:16px 0 6px}
+  .bub{display:inline-flex; align-items:center; gap:9px; background:#e7f0ee; color:var(--brand); border:0;
+    border-radius:16px; border-end-start-radius:5px; padding:11px 15px; font:inherit; font-size:14.5px;
+    font-weight:700; cursor:pointer}
+  .bub svg{width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:1.8;
+    stroke-linecap:round; stroke-linejoin:round}
+  .bub:active{transform:scale(.985)}
+  body.dark .bub{background:#1b2c29; color:#9fded2}
   .qpanel{background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 13px; margin:14px 0 6px}
   .qhead{display:flex; align-items:center; justify-content:space-between; gap:10px; margin:0 0 4px}
   .qhead span{font-size:14.5px; font-weight:700; color:var(--ink)}
@@ -446,11 +448,11 @@
 
   <!-- ============ سطر الملاحظات (آخر الصفحة) ============ -->
   <section id="fbwrap">
-    <button class="qline" id="fbOpen" type="button">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l10-10-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg><span>في حاجة ناقصة؟ قولّي</span>
-    </button>
+    <div class="bubwrap" id="fbWrapBtn">
+      <button class="bub" id="fbOpen" type="button"><span>ابعتلي رأيك</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 3.5L3.5 10.2l6.6 2.7 2.7 6.6z"/><path d="M20.5 3.5l-9.6 9.4"/></svg></button>
+    </div>
     <div class="qpanel" id="fbPanel" style="display:none">
-      <div class="qhead"><span>في حاجة ناقصة؟ قولّي</span>
+      <div class="qhead"><span>ابعتلي رأيك</span>
         <button class="mx" id="fbClose" type="button" aria-label="إغلاق">×</button>
       </div>
       <div id="fbForm">
@@ -3209,6 +3211,7 @@
   var WA='201060730840';
   var wrap=document.getElementById('fbwrap'); if(!wrap) return;
   var openBtn=document.getElementById('fbOpen'), panel=document.getElementById('fbPanel'), closeBtn=document.getElementById('fbClose');
+  var wrapBtn=document.getElementById('fbWrapBtn');
   var faces=document.getElementById('fbFaces'), chipBox=document.getElementById('fbChips');
   var ta=document.getElementById('fbText'), hint=document.getElementById('fbHint');
   var send=document.getElementById('fbSend'), form=document.getElementById('fbForm');
@@ -3217,13 +3220,13 @@
   var face=null, chips=[];
 
   openBtn.addEventListener('click', function(){
-    openBtn.style.display='none';
+    wrapBtn.style.display='none';
     panel.style.display='block';
     setTimeout(function(){ try { panel.scrollIntoView({block:'nearest'}); } catch(e){} }, 30);
   });
   closeBtn.addEventListener('click', function(){
     panel.style.display='none';
-    openBtn.style.display='flex';
+    wrapBtn.style.display='flex';
   });
 
   faces.addEventListener('click', function(e){
