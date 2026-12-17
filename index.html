@@ -167,6 +167,22 @@
     font-size:14.5px; color:#28332f}
   .enexp .enlab{display:inline-block; background:var(--brand2); color:#fff; border-radius:6px;
     padding:1px 8px; font-size:12px; font-weight:700; margin-bottom:6px}
+
+  /* ---------- عرض المعادلات ---------- */
+  .fx{
+    direction:ltr; unicode-bidi:isolate; display:block; text-align:center;
+    font-family:"Cambria Math","Latin Modern Math","DejaVu Serif",Georgia,"Times New Roman",serif;
+    font-size:1.06em; line-height:1.95; letter-spacing:.2px;
+    margin:10px 0; padding:9px 12px; border-radius:10px;
+    background:rgba(15,61,62,.055); border:1px solid rgba(15,61,62,.12);
+    overflow-x:auto; white-space:normal; overflow-wrap:anywhere; max-width:100%;
+    -webkit-overflow-scrolling:touch;
+  }
+  body.dark .fx{background:rgba(255,255,255,.07); border-color:rgba(255,255,255,.16)}
+  .fx::-webkit-scrollbar{height:6px}
+  .fx::-webkit-scrollbar-thumb{background:rgba(15,61,62,.25); border-radius:3px}
+  body.dark .fx::-webkit-scrollbar-thumb{background:rgba(255,255,255,.25)}
+  .sn{color:var(--brand2); font-weight:700; margin-inline-end:2px}
 </style>
 <script>
 /* PWA: يشتغل بس لو الملف مستضاف (http/https) والملفات الموجودة جنبه موجودة.
@@ -1456,6 +1472,258 @@
     addMsg('sys','التاب ده بيجاوبك من الملف نفسه باستخدام مفتاح Gemini بتاعك. حط المفتاح فوق مرة واحدة وخلاص. القراءة والاختيارات والمسائل شغالة من غير مفتاح ومن غير إنترنت.');
   }
 })();
+
+/* ---------- تنسيق المعادلات: كل معادلة/خطوة في سطر لوحدها ---------- */
+(function(){
+  var SUBS = {'0':'₀','1':'₁','2':'₂','3':'₃','4':'₄','5':'₅','6':'₆','7':'₇','8':'₈','9':'₉'};
+  var SUPS = {'0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹','-':'⁻','−':'⁻'};
+  var OPS = /[=≈→⇒∝≥≤]/;
+
+  function norm(s){
+    if (!s || !/[A-Za-z0-9]/.test(s)) return s;
+    var t = s;
+    t = t.replace(/\b(cm|mm|nm|μm|m)\s?[-\u2212]1(?![\d])/g, function(_,u){ return u + '⁻¹'; });
+    t = t.replace(/\bW\/m2\b/g, 'W/m²');
+    t = t.replace(/\b(cm2|mm2|m2)\b/g, function(u){ return u.replace('2','²'); });
+    t = t.replace(/\bR2\b/g, 'R²');
+    t = t.replace(/\b10[-\u2212]([0-9])\b/g, function(_,d){ return '10' + SUPS[d]; });
+    t = t.replace(/\bd1\/2\b/g, 'd₁/₂');
+    t = t.replace(/\b([A-Za-z\u0394\u0370-\u03FF])(max|min|rms)\b/g, function(_,c,w){
+      var m = {max:'ₘₐₓ', min:'ₘᵢₙ', rms:'ᵣₘₛ'}[w];
+      return c + m;
+    });
+    t = t.replace(/([A-Za-z\u0370-\u03FF])([0-9])(?![0-9.,])/g, function(m,c,d){
+      if (/^(ln|log|tan|sin|cos|exp|cm|mm|nm)$/i.test(c)) return m;
+      return c + SUBS[d];
+    });
+    t = t.replace(/\s?->\s?/g, ' → ');
+    return t;
+  }
+
+  function hasAr(t){ return /[\u0600-\u06FF]/.test(t); }
+
+  var FN = /^(ln|log|sin|cos|tan|exp|max|min|avg)$/i;
+  var TRIM = /^[\s.,،;:!?؟()[\]{}'"«»\-\u2212+*\/=\u00d7\u00b7]+|[\s.,،;:!?؟()[\]{}'"«»\-\u2212+*\/=\u00d7\u00b7]+$/g;
+  function isMathTok(t){
+    if (!t) return false;
+    var c0 = t.replace(TRIM, '');
+    if (hasAr(c0)) return false;
+    var core = c0.replace(/^[^A-Za-z0-9\u0370-\u03FF]+/, '').replace(/[^A-Za-z0-9\u0370-\u03FF]+$/, '');
+    if (/^[A-Za-z]{1,3}(max|min|rms)$/i.test(core)) return true;
+    if (/^[A-Za-z]{3,}$/.test(core)) return FN.test(core);   // كلمة إنجليزية عادية = نص
+    return /[A-Za-z0-9\u0370-\u03FF\u00B9\u00B2\u00B3\u2070-\u209F\u2080-\u2089=≈×÷·+\-\u2212\/*^%√<>()[\]{}.,;:′″]/.test(t);
+  }
+
+  function splitRuns(txt){
+    var parts = txt.split(/(\s+)/), out = [], cur = null;
+    for (var i=0;i<parts.length;i++){
+      var p = parts[i];
+      if (!p) continue;
+      if (/^\s+$/.test(p)){ if (cur) cur.s += p; else out.push({m:false, s:p}); continue; }
+      if (isMathTok(p)){
+        if (!cur){ cur = {m:true, s:p}; out.push(cur); } else cur.s += p;
+      } else {
+        cur = null;
+        out.push({m:false, s:p});
+      }
+    }
+    return out;
+  }
+
+  function isEquation(run, nearAr){
+    var s = run.trim();
+    if (/^[=≈→⇒∝≥≤]/.test(s)) return false;                 // جزء مقطوع من معادلة
+    if (/[=≈→⇒∝+\-\u2212×·\/]$/.test(s)) return false;      // آخرها عملية ناقصة
+    if (/(cos|sin|tan|ln|log|exp)$/i.test(s)) return false;
+    if (s.length < 5 || !OPS.test(s)) return false;
+    if (!/[A-Za-z0-9\u0370-\u03FF]/.test(s.replace(/[=≈→⇒∝≥≤]/g,''))) return false;
+    // جوه كلام عربي: أي معادلة تاخد سطرها. جوه كلام إنجليزي: لازم تكون معادلة طويلة
+    if (nearAr) return true;
+    var eqs = (s.match(/[=≈→⇒∝]/g) || []).length;
+    return eqs >= 2 || s.length >= 24;
+  }
+
+  function makeFx(doc, eq){
+    var sp = doc.createElement('span');
+    sp.className = 'fx';
+    sp.setAttribute('dir','ltr');
+    sp.textContent = eq;
+    return sp;
+  }
+
+  var LBL = /^\s*(Given|Formula|Calculation|Method|Note|Conclusion|For [A-Z][a-z]+|Trial \d+|Average Value|Step \d+[^:]{0,20}|Part \d+[^:]{0,20}|In (?:mm|cm)\S{0,3}|\([abc]\)[^:]{0,30})\s*:/i;
+
+  function buildNodes(txt, doc, forceBlock){
+    var frag = doc.createDocumentFragment();
+    var runs = splitRuns(norm(txt));
+    var buf = '';
+    function flush(){ if (buf){ frag.appendChild(doc.createTextNode(buf)); buf = ''; } }
+    for (var i=0;i<runs.length;i++){
+      var r = runs[i];
+      var nearAr = false;
+      for (var k=i-1;k>=0;k--){ var sk=runs[k].s; if (!/\S/.test(sk)) continue; if (runs[k].m) continue; nearAr = hasAr(sk); break; }
+      if (!nearAr) for (var k2=i+1;k2<runs.length;k2++){ var sk2=runs[k2].s; if (!/\S/.test(sk2)) continue; if (runs[k2].m) continue; nearAr = hasAr(sk2); break; }
+      if (r.m && isEquation(r.s, nearAr || forceBlock)){
+        var raw = r.s;
+        var lead = (raw.match(/^[\s،,.;:]+/) || [''])[0];
+        var trail = (raw.match(/[\s،,.;:]+$/) || [''])[0];
+        var eq = raw.slice(lead.length, raw.length - trail.length).trim();
+        var punc = (trail.match(/[.,;:]+/g) || []).join('');
+        var arP = (eq.match(/[،؛؟!]+$/) || [''])[0];
+        if (arP) eq = eq.slice(0, eq.length - arP.length).trim();
+        var lm = eq.match(/^([A-Za-z\u0370-\u03FF])\s*:\s*(.+)$/);
+        if (lm){ buf += lead + lm[1] + ': '; eq = lm[2]; }
+        else { buf += lead; }
+        flush();
+        frag.appendChild(makeFx(doc, punc ? eq + punc : eq));
+        buf = arP ? arP + ' ' : ' ';
+      } else {
+        buf += r.s;
+      }
+    }
+    flush();
+    return frag;
+  }
+
+  function insideButtonOrSummary(node){
+    var p = node.parentNode;
+    while (p && p.nodeType === 1){
+      var t = p.tagName;
+      if (t === 'BUTTON' || t === 'SUMMARY' || t === 'LABEL') return true;
+      p = p.parentNode;
+    }
+    return false;
+  }
+
+  function processNode(node, doc){
+    if (node.nodeType === 3){
+      var v = node.nodeValue;
+      if (!v || v.length < 4) return;
+      if (!OPS.test(v)){ var nv = norm(v); if (nv !== v) node.nodeValue = nv; return; }
+      if (insideButtonOrSummary(node)){ var nv2 = norm(v); if (nv2 !== v) node.nodeValue = nv2; return; }
+      var force = LBL.test(v);
+      if (!force){
+        var pv = node.previousSibling;
+        while (pv && pv.nodeType === 3 && !/\S/.test(pv.nodeValue)) pv = pv.previousSibling;
+        if (pv && pv.nodeType === 1 && /^(B|STRONG)$/.test(pv.tagName)) force = LBL.test((pv.textContent || '') + ' ');
+      }
+      var frag = buildNodes(v, doc, force);
+      node.parentNode.replaceChild(frag, node);
+      return;
+    }
+    if (node.nodeType !== 1) return;
+    var tag = node.tagName;
+    if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'INPUT' || tag === 'TEXTAREA') return;
+    if (node.classList && (node.classList.contains('fx') || node.classList.contains('qn'))) return;
+    var kids = [];
+    for (var i=0;i<node.childNodes.length;i++) kids.push(node.childNodes[i]);
+    for (var j=0;j<kids.length;j++) processNode(kids[j], doc);
+  }
+
+  function numberSteps(root){
+    var boxes = root.querySelectorAll('.ans');
+    for (var i=0;i<boxes.length;i++){
+      var box = boxes[i];
+      if (box.getAttribute('data-mfn')) continue;
+      box.setAttribute('data-mfn','1');
+      var rows = [];
+      for (var k=0;k<box.children.length;k++){
+        var ch = box.children[k];
+        if (ch.tagName === 'DIV' && ch.querySelector('b')) rows.push(ch);
+      }
+      if (rows.length < 2) continue;
+      var n = 0;
+      rows.forEach(function(r){
+        var b = r.querySelector('b');
+        if (!b) return;
+        var lab = (b.textContent || '').trim();
+        if (!/^(Given|Formula|Calculation|Method|Note|Conclusion|For [A-Z]|Trial \d|Average Value|In (mm|cm)|Step \d|Part \d|\([abc]\))/i.test(lab)) return;
+        if (/^(Step|Part)/i.test(lab)) return;
+        n++;
+        var s = document.createElement('span');
+        s.className = 'sn';
+        s.textContent = n + ') ';
+        r.insertBefore(s, r.firstChild);
+      });
+    }
+  }
+
+  var SUBL = {'a':'ₐ','e':'ₑ','h':'ₕ','i':'ᵢ','j':'ⱼ','k':'ₖ','l':'ₗ','m':'ₘ','n':'ₙ','o':'ₒ','p':'ₚ','r':'ᵣ','s':'ₛ','t':'ₜ','u':'ᵤ','v':'ᵥ','x':'ₓ',
+              '0':'₀','1':'₁','2':'₂','3':'₃','4':'₄','5':'₅','6':'₆','7':'₇','8':'₈','9':'₉','+':'₊','-':'₋','−':'₋'};
+  var SUPL = {'0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹','n':'ⁿ','+':'⁺','-':'⁻','−':'⁻','2':'²','3':'³'};
+
+  function flattenSubSup(root){
+    var subs = root.querySelectorAll('sub, sup');
+    for (var i=0;i<subs.length;i++){
+      var el = subs[i];
+      var up = el.tagName === 'SUP';
+      var map = up ? SUPL : SUBL;
+      var txt = (el.textContent || '').trim();
+      var out = '';
+      for (var j=0;j<txt.length;j++){
+        var ch = txt[j];
+        out += (map[ch] !== undefined ? map[ch] : ch);
+      }
+      var tn = document.createTextNode(out);
+      var par = el.parentNode;
+      par.replaceChild(tn, el);
+      try { par.normalize(); } catch(e){}
+    }
+  }
+
+  var done = false;
+  function run(){
+    var ids = ['tab-theory','tab-formulas','tab-questions'];
+    for (var i=0;i<ids.length;i++){
+      var root = document.getElementById(ids[i]);
+      if (!root) continue;
+      if (!root.getAttribute('data-mff')){ flattenSubSup(root); root.setAttribute('data-mff','1'); }
+      processNode(root, document);
+      numberSteps(root);
+    }
+    done = true;
+  }
+  function start(){ if (!done) run(); watch(); }
+
+  var moT = null, busy = false;
+  function watch(){
+    if (!window.MutationObserver || window.__mfWatch) return;
+    window.__mfWatch = true;
+    var roots = ['tab-theory','tab-formulas','tab-questions'];
+    var obs = new MutationObserver(function(muts){
+      if (busy) return;
+      clearTimeout(moT);
+      moT = setTimeout(function(){
+        busy = true;
+        try {
+          for (var i=0;i<muts.length;i++){
+            var an = muts[i].addedNodes;
+            for (var j=0;j<an.length;j++){
+              var n = an[j];
+              if (n.nodeType === 1 || n.nodeType === 3){
+                if (n.nodeType === 1 && n.classList && n.classList.contains('fx')) continue;
+                processNode(n, document);
+              }
+            }
+          }
+          for (var k=0;k<roots.length;k++){
+            var r = document.getElementById(roots[k]);
+            if (r) numberSteps(r);
+          }
+        } catch(e){}
+        busy = false;
+      }, 60);
+    });
+    for (var k=0;k<roots.length;k++){
+      var r = document.getElementById(roots[k]);
+      if (r) obs.observe(r, {childList:true, subtree:true});
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function(){ setTimeout(start, 30); });
+  else setTimeout(start, 30);
+  window.addEventListener('load', function(){ setTimeout(start, 30); });
+})();
+
 </script>
 </body>
 </html>
