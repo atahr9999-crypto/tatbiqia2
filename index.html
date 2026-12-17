@@ -3442,5 +3442,152 @@
   });
 })();
 </script>
+
+<script>
+/* عداد زيارات بسيط + شاشة إحصائيات خاصة. مفيش أي حاجة بتظهر للزائر العادي. */
+(function(){
+  var NS = 'tatbiqia2-p286-site';
+  var API = 'https://abacus.jasoncameron.dev';
+  var HASH = 'c563e1529d1972e2e56c11ab35e70d2c48aadf58e15aad21b87818e85a1ec5cd';
+  var TKEY = 'tatbiqia2.stats.v1';
+
+  function ss(){ try { return JSON.parse(sessionStorage.getItem('tatbiqia2.cnt.v1')||'{}'); } catch(e){ return {}; } }
+  function ssSet(o){ try { sessionStorage.setItem('tatbiqia2.cnt.v1', JSON.stringify(o)); } catch(e){} }
+  function once(k){
+    var o = ss(); if (o[k]) return false; o[k]=1; ssSet(o); return true;
+  }
+  function ping(k){
+    try {
+      if (!once(k)) return;
+      fetch(API + '/hit/' + NS + '/' + encodeURIComponent(k), {mode:'cors', keepalive:true}).catch(function(){});
+    } catch(e){}
+  }
+  function getVal(k){
+    return fetch(API + '/get/' + NS + '/' + encodeURIComponent(k))
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(j){ return (j && typeof j.value === 'number') ? j.value : 0; })
+      .catch(function(){ return 0; });
+  }
+  function today(){
+    var d = new Date();
+    function p(n){ return (n<10?'0':'')+n; }
+    return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());
+  }
+
+  /* --- تسجيل الفتحة --- */
+  try {
+    ping('opens');
+    ping('d-' + today());
+  } catch(e){}
+
+  /* --- تسجيل التجارب والتابات (مرة لكل جلسة) --- */
+  try {
+    document.addEventListener('toggle', function(ev){
+      var d = ev.target;
+      if (!d || !d.id || d.id.indexOf('th-') !== 0 || !d.open) return;
+      ping('exp-' + d.id.slice(3));
+    }, true);
+    document.addEventListener('click', function(ev){
+      var b = ev.target && ev.target.closest ? ev.target.closest('nav button[data-tab]') : null;
+      if (!b) return;
+      ping('tab-' + b.getAttribute('data-tab'));
+    }, true);
+  } catch(e){}
+
+  /* --- الشاشة الخاصة --- */
+  function hex(buf){
+    var b = new Uint8Array(buf), o = '';
+    for (var i=0;i<b.length;i++){ o += ('0'+b[i].toString(16)).slice(-2); }
+    return o;
+  }
+  function checkToken(tok, cb){
+    try {
+      if (!tok || !window.crypto || !crypto.subtle) { cb(false); return; }
+      crypto.subtle.digest('SHA-256', new TextEncoder().encode(tok)).then(function(buf){
+        cb(hex(buf) === HASH);
+      }).catch(function(){ cb(false); });
+    } catch(e){ cb(false); }
+  }
+
+  function buildStats(){
+    if (document.getElementById('statscard')) return;
+    var main = document.querySelector('main');
+    if (!main) return;
+    var PACK=null;
+    try { PACK = JSON.parse(document.getElementById('pack').textContent); } catch(e){}
+    var exps = (PACK && PACK.exps) ? PACK.exps.slice() : [];
+
+    var c = document.createElement('section');
+    c.className = 'card'; c.id = 'statscard';
+    c.innerHTML = '<h3 style="margin-top:0">إحصائيات بسيطة</h3>' +
+      '<p class="note">دي مش تحليلات: عداد بسيط بيسجل كل فتحة للموقع، وكل مرة تتفتح فيها تجربة أو تاب. ' +
+      'الرابط اللي معاك هو اللي بيفتح الشاشة دي — أي حد معاه الرابط يقدر يشوفها، فخليه لنفسك.</p>' +
+      '<div id="statsBody"><p class="note">بجيب الأرقام…</p></div>';
+    main.appendChild(c);
+
+    var body = document.getElementById('statsBody');
+    var t = today();
+    var jobs = [getVal('opens'), getVal('d-'+t)];
+    exps.forEach(function(e){ jobs.push(getVal('exp-'+e.i)); });
+    var tabs = ['theory','formulas','questions','ask','videos','exams'];
+    tabs.forEach(function(n){ jobs.push(getVal('tab-'+n)); });
+
+    Promise.all(jobs).then(function(vals){
+      var total = vals[0]||0, tod = vals[1]||0;
+      var rows = exps.map(function(e, ix){
+        return { name: (e.en||e.title||('تجربة '+e.i)), n: vals[2+ix]||0 };
+      }).sort(function(a,b){ return b.n-a.n; });
+      var off = 2 + exps.length;
+      var tabNames = {theory:'النظري', formulas:'القوانين', questions:'الأسئلة', ask:'اسألني', videos:'فيديوهات', exams:'امتحانات'};
+      var tabRows = tabs.map(function(n, ix){ return { name: tabNames[n]||n, n: vals[off+ix]||0 }; })
+                        .sort(function(a,b){ return b.n-a.n; });
+
+      var h = '<div class="row" style="gap:14px;margin:2px 0 12px">' +
+        '<div><div class="note">كل الفتحات</div><div style="font-size:26px;font-weight:800">'+total+'</div></div>' +
+        '<div><div class="note">النهارده</div><div style="font-size:26px;font-weight:800">'+tod+'</div></div>' +
+        '</div>';
+      h += '<div class="note" style="margin-bottom:4px"><b>أكتر تجارب اتفتحت</b></div>';
+      if (!rows.some(function(r){ return r.n>0; })) h += '<p class="note">لسه مفيش تجارب مسجلة.</p>';
+      rows.forEach(function(r){
+        if (!r.n) return;
+        h += '<div style="display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid var(--line)">' +
+             '<span>'+r.name+'</span><b>'+r.n+'</b></div>';
+      });
+      h += '<div class="note" style="margin:12px 0 4px"><b>التابات</b></div>';
+      tabRows.forEach(function(r){
+        if (!r.n) return;
+        h += '<div style="display:flex;justify-content:space-between;gap:10px;padding:4px 0;font-size:14px">' +
+             '<span>'+r.name+'</span><b>'+r.n+'</b></div>';
+      });
+      h += '<p class="note" style="margin-top:12px">لو الأرقام مش بتزيد، الخدمة ممكن تكون مش متاحة في اللحظة دي — الموقع نفسه شغال عادي.</p>';
+      body.innerHTML = h;
+    }).catch(function(){ body.innerHTML = '<p class="note">مش قدرت أجيب الأرقام دلوقتي.</p>'; });
+  }
+
+  function start(){
+    var tok = null;
+    try {
+      var q = new URLSearchParams(location.search).get('s');
+      if (q) tok = q.trim();
+    } catch(e){}
+    if (tok){
+      checkToken(tok, function(ok){
+        if (!ok) return;
+        try { localStorage.setItem(TKEY, tok); } catch(e){}
+        buildStats();
+        try { history.replaceState(null, '', location.pathname + location.hash); } catch(e){}
+      });
+      return;
+    }
+    var saved = null;
+    try { saved = localStorage.getItem(TKEY); } catch(e){}
+    if (saved){
+      checkToken(saved, function(ok){ if (ok) buildStats(); });
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function(){ setTimeout(start, 500); });
+  else setTimeout(start, 500);
+})();
+</script>
 </body>
 </html>
