@@ -198,6 +198,8 @@
   .qs-n{flex:0 0 auto; background:var(--brand2); color:#fff; border-radius:999px; padding:4px 10px;
     font-size:12.5px; font-weight:700; white-space:nowrap}
   body{overflow-x:hidden; overflow-x:clip}
+  #exp-hint.hint-line{font-size:12.5px; color:var(--muted); margin:2px 2px 10px; line-height:1.5; opacity:.92}
+
   #qs-page{position:relative}
   #qs-head{position:sticky; top:0; z-index:19; display:flex; align-items:center; gap:10px;
     background:var(--bg); border-bottom:1px solid var(--line); padding:10px 2px; margin:0 0 8px}
@@ -459,7 +461,6 @@
     DATA.exps.forEach(function(e, idx){
       var d = el('details','exp');
       d.id = 'th-' + e.i;
-      if (idx === 0) d.open = true;
       var s = el('summary', null, '<span class="badge">'+e.i+'</span><span>'+esc(e.title)+'</span>');
       d.appendChild(s);
       var b = el('div','body');
@@ -1328,12 +1329,12 @@
       b.classList.toggle('on', b.dataset.tab === t);
     });
     window.scrollTo(0,0);
-    try { history.replaceState(null,'','#'+t); } catch(e){}
+    try { if ((location.hash || '').split('/')[0] !== '#'+t) history.replaceState(null,'','#'+t); } catch(e){}
   }
   Array.prototype.forEach.call(document.querySelectorAll('nav button'), function(b){
     b.addEventListener('click', function(){ show(b.dataset.tab); });
   });
-  show((location.hash || '#theory').slice(1));
+  show((location.hash || '#theory').slice(1).split('/')[0]);
 
   /* ---------- اسألني ---------- */
   var KEY_STORE = 'tb2_gemini_key';
@@ -1738,6 +1739,9 @@
   var LIST_ID = 'qs-list', PAGE_ID = 'qs-page';
   var cards = [], active = null, listScroll = 0;
   var PER = 10;
+  var TABS = ['theory','formulas','questions','videos','ask'];
+  var noHash = false, restoreY = null;
+  var origReplace = null, routeAt = 0;
 
   function txt(el){ return (el && el.textContent ? el.textContent : '').replace(/\s+/g,' ').trim(); }
 
@@ -1858,9 +1862,25 @@
         var target = sec.items[0];
         if (target) target.scrollIntoView({block:'start'});
         updateCounter();
+        if (!noHash && active === card) setHash('questions/' + card.id + '/' + i);
       });
       wrap.appendChild(b);
     });
+  }
+
+  function setHash(h, replace){
+    try {
+      var url = '#' + h;
+      if (location.hash === url) return;
+      if (replace && origReplace) origReplace(null, '', url);
+      else history.pushState(null, '', url);
+    } catch(e){}
+  }
+
+  function scrollKey(id){ return 'qsScroll:' + id; }
+  function saveScroll(){
+    if (!active || noHash) return;
+    try { sessionStorage.setItem(scrollKey(active.id), String(Math.round(window.scrollY))); } catch(e){}
   }
 
   var hiddenSibs = [];
@@ -1905,6 +1925,11 @@
     var hh = hdr ? hdr.getBoundingClientRect().height : 0;
     document.getElementById('qs-head').style.top = Math.max(0, hh - 1) + 'px';
     window.scrollTo(0, 0);
+    if (!noHash) setHash('questions/' + card.id + '/' + card.__sec);
+    if (restoreY !== null){
+      var y = restoreY; restoreY = null;
+      setTimeout(function(){ window.scrollTo(0, y); }, 80);
+    }
   }
 
   function closeCard(){
@@ -1922,6 +1947,7 @@
     showSiblings();
     list.style.display = 'block';
     window.scrollTo(0, listScroll);
+    if (!noHash) setHash('questions');
   }
 
   function revealItem(el){
@@ -1936,6 +1962,7 @@
     if (si < 0) return;
     var sec = card.__secs[si];
     if (card.__sec !== si){ card.__sec = si; buildTabs(card); }
+    if (!noHash && active === card) setHash('questions/' + card.id + '/' + si);
     if (ii >= sec.shown){ sec.shown = Math.ceil((ii+1)/PER)*PER; }
     applyPaging(card);
     updateCounter();
@@ -2033,14 +2060,128 @@
     return origSIV.apply(this, arguments);
   };
 
+
+  /* ---------- التوجيه بالهاش: التاب + التجربة المفتوحة ---------- */
+  var histInternal = false;
+  function openFromHash(raw){
+    var parts = (raw || '').split('/');
+    var card = parts[1] ? document.getElementById(parts[1]) : null;
+    if (!card || !card.__secs) return false;
+    var sec = parseInt(parts[2], 10);
+    if (!isNaN(sec)) card.__sec = Math.min(Math.max(0, sec), card.__secs.length - 1);
+    try {
+      var y = sessionStorage.getItem(scrollKey(card.id));
+      restoreY = (y === null) ? 0 : (parseInt(y, 10) || 0);
+    } catch(e){ restoreY = 0; }
+    noHash = true;
+    openCard(card);
+    noHash = false;
+    return true;
+  }
+
+  function closeQuiet(){
+    if (!active) return;
+    noHash = true;
+    closeCard();
+    noHash = false;
+  }
+
+  function route(){
+    routeAt = Date.now();
+    var raw = (location.hash || '').replace(/^#/, '');
+    var parts = raw.split('/');
+    var tab = TABS.indexOf(parts[0]) >= 0 ? parts[0] : 'theory';
+    var nav = document.querySelector('nav button[data-tab="' + tab + '"]');
+    if (nav && !nav.classList.contains('on')) nav.click();
+    if (tab === 'questions' && parts[1]){ if (!openFromHash(raw)) closeQuiet(); }
+    else closeQuiet();
+    if (!location.hash) setHash(tab, true);
+  }
+
+  function initRouter(){
+    var oR = history.replaceState.bind(history), oP = history.pushState.bind(history);
+    origReplace = oR;
+    history.replaceState = function(st, t, url){
+      var cur = location.hash;
+      if (!histInternal && typeof url === 'string' && url.charAt(0) === '#' && cur && cur !== url){
+        return oP(st, t, url);
+      }
+      return oR(st, t, url);
+    };
+    window.addEventListener('popstate', function(){
+      histInternal = true;
+      try { route(); } finally { histInternal = false; }
+    });
+    [].forEach.call(document.querySelectorAll('nav button'), function(b){
+      b.addEventListener('click', function(){
+        setTimeout(function(){
+          if (Date.now() - routeAt < 600) return;
+          var tab = b.dataset.tab;
+          if (active) closeQuiet();
+          if (tab === 'questions'){
+            if ((location.hash || '').indexOf('#questions/') !== 0) setHash('questions');
+          } else setHash(tab);
+        }, 0);
+      });
+    });
+    var t = null;
+    window.addEventListener('scroll', function(){
+      if (t) return;
+      t = setTimeout(function(){ t = null; saveScroll(); }, 400);
+    }, {passive:true});
+    route();
+  }
+
   function start(){
     build();
     var btn = document.getElementById('qs-back');
     if (btn && !btn.__wired){ btn.__wired = 1; btn.addEventListener('click', closeCard); }
+    if (!window.__qsRouter){ window.__qsRouter = 1; initRouter(); }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function(){ setTimeout(start, 40); });
   else setTimeout(start, 40);
   window.addEventListener('load', function(){ setTimeout(start, 40); });
+})();
+
+/* hint line on the theory tab: tap an experiment to open it */
+(function(){
+  var KEY = 'hintExp';
+  function gone(){ try { return localStorage.getItem(KEY) === '1'; } catch(e){ return false; } }
+  function mark(){ try { localStorage.setItem(KEY, '1'); } catch(e){} }
+  function hide(el){ if (el && el.parentNode) el.parentNode.removeChild(el); }
+  function clear(){ mark(); hide(document.getElementById('exp-hint')); }
+  function init(){
+    var tab = document.getElementById('tab-theory');
+    if (!tab) return;
+    var hint = document.getElementById('exp-hint');
+    if (gone()){ hide(hint); }
+    else if (!hint){
+      var first = tab.querySelector('details.exp');
+      if (!first) return;
+      hint = document.createElement('p');
+      hint.id = 'exp-hint';
+      hint.className = 'hint-line';
+      hint.textContent = 'اضغط على اسم التجربة تفتح شرحها';
+      first.parentNode.insertBefore(hint, first);
+    }
+    if (tab.__hintWired) return;
+    tab.__hintWired = 1;
+    tab.addEventListener('toggle', function(ev){
+      var t = ev.target;
+      if (t && t.tagName === 'DETAILS' && t.classList.contains('exp') && t.open) clear();
+    }, true);
+    tab.addEventListener('click', function(ev){
+      var s = ev.target && ev.target.closest ? ev.target.closest('summary') : null;
+      if (!s) return;
+      setTimeout(function(){
+        var d = s.parentElement;
+        if (d && d.tagName === 'DETAILS' && d.classList.contains('exp') && d.open) clear();
+      }, 30);
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function(){ setTimeout(init, 60); });
+  else setTimeout(init, 60);
+  window.addEventListener('load', function(){ setTimeout(init, 60); });
 })();
 
 </script>
