@@ -235,6 +235,24 @@
   .qs-more{display:block; width:100%; margin:8px 0 6px}
   .qs-hit{outline:2px solid var(--brand2); outline-offset:4px; border-radius:12px}
   .qs-group{font-size:13px; font-weight:700; color:var(--muted); margin:14px 4px 8px}
+  /* dark mode: answer states unmistakable (right / wrong / neutral) */
+  body.dark .opt.ok{background:#0f3323; border-color:#3ecf8e; color:#eafff5}
+  body.dark .opt.bad{background:#3a1517; border-color:#ff6b6b; color:#ffecec}
+  body.dark .opt.ok .l{background:#3ecf8e; border-color:#3ecf8e; color:#06231a}
+  body.dark .opt.bad .l{background:#ff6b6b; border-color:#ff6b6b; color:#2a0a0a}
+  body.dark .opt{position:relative}
+  body.dark .opt.ok,body.dark .opt.bad{padding-left:46px}
+  body.dark .opt.ok::after,body.dark .opt.bad::after{position:absolute; left:10px; top:50%;
+    transform:translateY(-50%); width:22px; height:22px; line-height:22px; text-align:center;
+    border-radius:6px; font-weight:800; font-size:14px}
+  body.dark .opt.ok::after{content:'✓'; background:#3ecf8e; color:#06231a}
+  body.dark .opt.bad::after{content:'✕'; background:#ff6b6b; color:#2a0a0a}
+  body.dark .ans{background:#10261c; border-right-color:#3ecf8e; color:#d9f5e6}
+  body.dark .qz-wrong{background:#221314; border-color:#5c2a2c}
+  body.dark .qz-wrong .qq::before{content:'✕'; float:left; color:#ff6b6b; font-weight:800; margin-inline-end:10px}
+  body.dark .qz-wrong .aa{background:#10261c; border:1px solid #2f6b4c; border-radius:8px;
+    padding:8px 10px; color:#cdeedd; margin-top:6px}
+  body.dark .wq-box{background:#1b1213; border:1px solid #4a2426; border-radius:12px; padding:8px 10px; margin:0 0 10px}
 </style>
 <script>
 /* PWA: يشتغل بس لو الملف مستضاف (http/https) والملفات الموجودة جنبه موجودة.
@@ -628,7 +646,7 @@
       if (!ks.length) { wPanel.appendChild(el('p','note','تمام — مفيش غلطات مسجلة دلوقتي.')); return; }
       ks.forEach(function(k){
         var it = byKey(k); if (!it) return;
-        var box = el('div','');
+        var box = el('div','wq-box');
         box.appendChild(el('div','exp-title','<span class="badge">'+(it.sheet ? '★' : it.e.i)+'</span><span>'+esc(it.sheet ? DATA.sheet.title : it.e.title)+'</span>'));
         var after = function(ok){ if (ok) { box.style.opacity = .45; box.appendChild(el('p','note ok-txt','اتشال من السجل ✓')); } };
         var node = it.sheet ? sheetNode(it.m, after) : mcqNode(it.e, it.m, after);
