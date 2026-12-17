@@ -3451,16 +3451,8 @@
   var HASH = 'c563e1529d1972e2e56c11ab35e70d2c48aadf58e15aad21b87818e85a1ec5cd';
   var TKEY = 'tatbiqia2.stats.v1';
 
-  function ss(){ try { return JSON.parse(sessionStorage.getItem('tatbiqia2.cnt.v1')||'{}'); } catch(e){ return {}; } }
-  function ssSet(o){ try { sessionStorage.setItem('tatbiqia2.cnt.v1', JSON.stringify(o)); } catch(e){} }
-  function once(k){
-    var o = ss(); if (o[k]) return false; o[k]=1; ssSet(o); return true;
-  }
-  function ping(k){
-    try {
-      if (!once(k)) return;
-      fetch(API + '/hit/' + NS + '/' + encodeURIComponent(k), {mode:'cors', keepalive:true}).catch(function(){});
-    } catch(e){}
+  function hit(k){
+    try { fetch(API + '/hit/' + NS + '/' + encodeURIComponent(k), {mode:'cors', keepalive:true}).catch(function(){}); } catch(e){}
   }
   function getVal(k){
     return fetch(API + '/get/' + NS + '/' + encodeURIComponent(k))
@@ -3474,11 +3466,16 @@
     return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());
   }
 
-  /* --- تسجيل الفتحة --- */
-  try {
-    ping('opens');
-    ping('d-' + today());
-  } catch(e){}
+  /* --- تسجيل الفتحة: مرة واحدة لكل متصفح، والنهارده مرة واحدة في اليوم --- */
+  (function countOpen(){
+    try {
+      var ever = localStorage.getItem('tatbiqia2.cnt.ever');
+      var day  = localStorage.getItem('tatbiqia2.cnt.day');
+      var t = today();
+      if (!ever){ hit('opens'); localStorage.setItem('tatbiqia2.cnt.ever', '1'); }
+      if (day !== t){ hit('d-' + t); localStorage.setItem('tatbiqia2.cnt.day', t); }
+    } catch(e){ /* التخزين مش متاح — منعدّش خالص */ }
+  })();
 
   /* --- الشاشة الخاصة --- */
   function hex(buf){
