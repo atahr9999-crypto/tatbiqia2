@@ -40,6 +40,8 @@
   td{padding:9px 8px; border-bottom:1px solid var(--line); vertical-align:top}
   td.f{white-space:normal; font-family:"Cambria Math",Georgia,serif; font-size:17px; direction:ltr; text-align:left; width:52%}
   td.n{font-size:15px; color:#28332f}
+  td.n sub{font-size:.72em; vertical-align:-.28em; line-height:0}
+  td.n sup{font-size:.72em; vertical-align:.55em; line-height:0}
   .note{font-size:14px; color:var(--muted)}
   .warnbox{background:rgba(138,90,0,.13); border-right:4px solid var(--warn);
     border-radius:8px; padding:8px 12px; margin:8px 0 0; font-size:14px; line-height:1.75}
@@ -139,6 +141,9 @@
   body.dark h3{color:#7fd0c8}
   body.dark .exp-title{color:#e9f1ee}
   body.dark td.f{color:#dff0ea}
+  body.dark td.n{color:#d6e4df}
+  body.dark .msg.err{color:#f3c3be}
+  body.dark .msg.sys{background:#2a2415; border-color:#4a3f22; color:#f0e6cf}
   body.dark .qt{color:#e9f1ee}
   body.dark td{border-color:#27332f}
   body.dark details.exp>summary{color:#e9f1ee}
@@ -612,7 +617,7 @@
     html += '<div style="font-size:10pt;color:#555;margin-bottom:6pt">' + esc(e.en || '') + '</div>';
     html += '<h2>القوانين الأساسية</h2><table>';
     e.formulas.forEach(function(f){
-      html += '<tr><td style="direction:ltr;text-align:left;width:52%;font-family:Georgia,serif">' + f[0] + '</td><td>' + esc(f[1]) + '</td></tr>';
+      html += '<tr><td style="direction:ltr;text-align:left;width:52%;font-family:Georgia,serif">' + f[0] + '</td><td>' + rich(f[1]) + '</td></tr>';
     });
     html += '</table>';
     if (e.rev) {
@@ -678,7 +683,7 @@
       e.formulas.forEach(function(f){
         var tr = el('tr');
         tr.appendChild(el('td','f', f[0]));
-        tr.appendChild(el('td','n', esc(f[1])));
+        tr.appendChild(el('td','n', rich(f[1])));
         tb.appendChild(tr);
       });
       b.appendChild(tb);
@@ -711,7 +716,7 @@
       e.formulas.forEach(function(f){
         var tr = el('tr');
         tr.appendChild(el('td','f', f[0]));
-        tr.appendChild(el('td','n', esc(f[1])));
+        tr.appendChild(el('td','n', rich(f[1])));
         tb.appendChild(tr);
       });
       c.appendChild(tb);
@@ -727,7 +732,7 @@
     DATA.exam.formulas.forEach(function(f){
       var tr = el('tr');
       tr.appendChild(el('td','f', f[0]));
-      tr.appendChild(el('td','n', esc(f[1])));
+      tr.appendChild(el('td','n', rich(f[1])));
       t2.appendChild(tr);
     });
     ex.appendChild(t2);
@@ -1868,6 +1873,7 @@
     var subs = root.querySelectorAll('sub, sup');
     for (var i=0;i<subs.length;i++){
       var el = subs[i];
+      if (el.closest && el.closest('td.n')) continue;   // شرح: نسيبها sub/sup حقيقية
       var up = el.tagName === 'SUP';
       var map = up ? SUPL : SUBL;
       var txt = (el.textContent || '').trim();
