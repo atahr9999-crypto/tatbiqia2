@@ -345,6 +345,18 @@
   .fb-copy textarea{width:100%; font-size:12.5px; min-height:70px; border:1px solid var(--line);
     border-radius:9px; padding:8px; background:#fff; color:inherit; font-family:inherit}
   body.dark .fb-copy textarea{background:#141d1b; border-color:#2b3a36}
+
+  /* ---- رياضيات: كسور حقيقية وجذر بخط فوق كل ما تحته ---- */
+  .mf{display:inline-flex; flex-direction:column; vertical-align:middle; margin:0 3px;
+    line-height:1.18; font-size:.94em; text-align:center}
+  .mf>.n{border-bottom:1.5px solid currentColor; padding:0 4px 1px; display:block}
+  .mf>.d{padding:1px 4px 0; display:block}
+  .mr{display:inline-flex; align-items:stretch; vertical-align:middle; margin:0 2px}
+  .mr>.s{width:0; border-left:1.6px solid currentColor; position:relative}
+  .mr>.s:before{content:""; position:absolute; bottom:-1px; left:-2px; width:9px; height:1.6px;
+    background:currentColor; transform:rotate(-40deg); transform-origin:left bottom}
+  .mr>.b{border-top:1.6px solid currentColor; padding:3px 4px 0; margin-inline-start:0; display:inline-block}
+  @media print { .mf>.n{border-bottom-width:1pt} .mr>.b{border-top-width:1pt} }
 </style>
 <script>
 /* PWA: يشتغل بس لو الملف مستضاف (http/https) والملفات الموجودة جنبه موجودة.
@@ -3540,6 +3552,78 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function(){ setTimeout(start, 500); });
   else setTimeout(start, 500);
+})();
+</script>
+
+<script>
+/* تحويل الكسور والجذور لنص مُنسّق وقت العرض بس — النص الأصلي مايتغيرش. */
+(function(){
+  var AR = /[\u0600-\u06FF]/;
+  function renderMath(t){
+    var store = [];
+    function keep(html){ store.push(html); return '\u0001' + (store.length-1) + '\u0001'; }
+    t = t.replace(/√\s*(?:\[([^\[\]]{1,90})\]|\(([^()]{1,90})\)|([A-Za-z0-9\u0660-\u0669\u2080-\u2089.]+))/g,
+      function(m, a, b, c){
+        var body = a || b || c;
+        if (!body) return m;
+        return keep('<span class="mr"><span class="s"></span><span class="b">' + body + '</span></span>');
+      });
+    t = t.replace(/([^\s<>&;\/⁄]{1,16})\s*[\/⁄]\s*([^\s<>&;\/⁄]{1,16})/g, function(m, n, d){
+      if (AR.test(n + d)) return m;
+      if (/^\d{1,2}$/.test(n) && /^\d{1,2}$/.test(d)) return m;
+      return keep('<span class="mf"><span class="n">' + n + '</span><span class="d">' + d + '</span></span>');
+    });
+    function restore(x){
+      return x.replace(/\u0001(\d+)\u0001/g, function(m, ix){ return restore(store[+ix]); });
+    }
+    return restore(t);
+  }
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+
+  var busy = false;
+  function mathify(root){
+    if (!root) return;
+    busy = true;
+    try {
+      var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {acceptNode: function(n){
+        var v = n.nodeValue;
+        if (!v || (v.indexOf('/') < 0 && v.indexOf('⁄') < 0 && v.indexOf('√') < 0)) return NodeFilter.FILTER_REJECT;
+        if (v.indexOf('&lt;') >= 0 || v.indexOf('&gt;') >= 0) return NodeFilter.FILTER_REJECT;
+        var p = n.parentNode;
+        if (!p) return NodeFilter.FILTER_REJECT;
+        if (/^(INPUT|TEXTAREA|SCRIPT|STYLE|CODE|OPTION)$/.test(p.nodeName)) return NodeFilter.FILTER_REJECT;
+        if (p.closest && p.closest('.mf,.mr')) return NodeFilter.FILTER_REJECT;
+        return NodeFilter.FILTER_ACCEPT;
+      }});
+      var nodes = [], n;
+      while ((n = walker.nextNode())) nodes.push(n);
+      for (var i=0;i<nodes.length;i++){
+        var node = nodes[i];
+        var raw = node.nodeValue;
+        var out = renderMath(esc(raw));
+        if (out !== esc(raw)){
+          var sp = document.createElement('span');
+          sp.className = 'mm';
+          sp.innerHTML = out;
+          if (node.parentNode) node.parentNode.replaceChild(sp, node);
+        }
+      }
+    } catch(e){}
+    busy = false;
+  }
+  window.QSMATH = mathify;
+
+  var t = null;
+  function schedule(){
+    if (busy) return;
+    if (t) clearTimeout(t);
+    t = setTimeout(function(){ t = null; mathify(document.body); }, 400);
+  }
+  try {
+    new MutationObserver(function(){ if (!busy) schedule(); }).observe(document.body, {childList:true, subtree:true});
+  } catch(e){}
+  window.addEventListener('load', function(){ setTimeout(schedule, 600); });
+  document.addEventListener('DOMContentLoaded', function(){ setTimeout(schedule, 900); });
 })();
 </script>
 </body>
